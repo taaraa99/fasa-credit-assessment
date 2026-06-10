@@ -191,6 +191,14 @@ def get_shap_values_for_company(explainer, X_scoring, idx):
     """Return SHAP values for a single company by index."""
     return explainer.shap_values(X_scoring[idx:idx + 1])[0]
 
+def get_top_shap_features(explainer, X_scoring, idx, feature_names, n=3):
+    """Return top n SHAP feature names with direction for a single company."""
+    shap_vals = get_shap_values_for_company(explainer, X_scoring, idx)
+    top_idx = np.argsort(np.abs(shap_vals))[::-1][:n]
+    return [
+        f"{feature_names[i]} ({'increases risk' if shap_vals[i] > 0 else 'decreases risk'})"
+        for i in top_idx
+    ]
 # ── Scoring & risk labels ────────────────────────────────────────────────────
 
 def get_risk_label(prob):
@@ -272,15 +280,29 @@ def build_prompt(row, prob, rating, shap_top_features=None):
     )
 
 
-def generate_explanation(row, client):
+# def generate_explanation(row, client):
+#     """Generate a Claude analyst note for a single company row."""
+#     try:
+#         prob   = row['predicted_default_probability']
+#         rating = row['risk_rating']
+#         prompt = build_prompt(row, prob, rating)
+#         message = client.messages.create(
+#             model="claude-sonnet-4-5",
+#             max_tokens=150,
+#             messages=[{"role": "user", "content": prompt}]
+#         )
+#         return message.content[0].text
+#     except Exception as e:
+#         return f"Explanation unavailable: {str(e)}"
+def generate_explanation(row, client, shap_top_features=None):
     """Generate a Claude analyst note for a single company row."""
     try:
         prob   = row['predicted_default_probability']
         rating = row['risk_rating']
-        prompt = build_prompt(row, prob, rating)
+        prompt = build_prompt(row, prob, rating, shap_top_features)
         message = client.messages.create(
             model="claude-sonnet-4-5",
-            max_tokens=150,
+            max_tokens=200,
             messages=[{"role": "user", "content": prompt}]
         )
         return message.content[0].text
