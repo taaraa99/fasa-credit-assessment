@@ -245,9 +245,13 @@ def run_pipeline(show_progress=True):
 
 # ── AI Explanations ───────────────────────────────────────────────────────────
 
-def build_prompt(row, prob, rating):
-    """Build a consistent analyst prompt for any company row."""
+def build_prompt(row, prob, rating, shap_top_features=None):
     clean_name = row['company_name'].split('#')[0].strip()
+    
+    shap_context = ""
+    if shap_top_features:
+        shap_context = f"Top model drivers: {', '.join(shap_top_features)}\n"
+    
     return (
         f"You are a senior credit risk analyst at a hedge fund. "
         f"Write a concise 2-sentence analyst note for the following company.\n\n"
@@ -256,15 +260,36 @@ def build_prompt(row, prob, rating):
         f"Debt Ratio: {row['debt_ratio']:.2f} | Interest Coverage: {row['interest_coverage']:.2f}x | "
         f"Cash Ratio: {row['cash_ratio']:.2f} | Revenue Growth: {row['revenue_growth']:.1%}\n"
         f"Narrative: {row['business_description']}\n"
+        f"{shap_context}"
         f"Model Default Probability: {prob:.1%} | Risk Rating: {rating}\n\n"
         f"Context: the average default rate in this market is 17.4%. "
         f"Use this scale for recommendations:\n"
         f"- Below 15%:  LOW RISK    — recommend APPROVE with standard terms\n"
         f"- 15% - 40%:  MEDIUM RISK — recommend MONITOR or conditional approval\n"
         f"- Above 40%:  HIGH RISK   — recommend AVOID or require credit enhancements\n\n"
-        f"Sentence 1: summarise the key risk factors from both financials and narrative. "
+        f"Sentence 1: summarise the key risk factors referencing the top model drivers. "
         f"Sentence 2: give a calibrated risk verdict using the scale above."
     )
+# def build_prompt(row, prob, rating):
+#     """Build a consistent analyst prompt for any company row."""
+#     clean_name = row['company_name'].split('#')[0].strip()
+#     return (
+#         f"You are a senior credit risk analyst at a hedge fund. "
+#         f"Write a concise 2-sentence analyst note for the following company.\n\n"
+#         f"Company: {clean_name} | Sector: {row['sector']} | Country: {row['country']}\n"
+#         f"Revenue: ${row['revenue_m']:.1f}M | EBITDA Margin: {row['ebitda_margin']:.1%} | "
+#         f"Debt Ratio: {row['debt_ratio']:.2f} | Interest Coverage: {row['interest_coverage']:.2f}x | "
+#         f"Cash Ratio: {row['cash_ratio']:.2f} | Revenue Growth: {row['revenue_growth']:.1%}\n"
+#         f"Narrative: {row['business_description']}\n"
+#         f"Model Default Probability: {prob:.1%} | Risk Rating: {rating}\n\n"
+#         f"Context: the average default rate in this market is 17.4%. "
+#         f"Use this scale for recommendations:\n"
+#         f"- Below 15%:  LOW RISK    — recommend APPROVE with standard terms\n"
+#         f"- 15% - 40%:  MEDIUM RISK — recommend MONITOR or conditional approval\n"
+#         f"- Above 40%:  HIGH RISK   — recommend AVOID or require credit enhancements\n\n"
+#         f"Sentence 1: summarise the key risk factors from both financials and narrative. "
+#         f"Sentence 2: give a calibrated risk verdict using the scale above."
+#     )
 
 def generate_explanation(row, client):
     """Generate a Claude analyst note for a single company row."""
